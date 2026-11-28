@@ -120,7 +120,7 @@ def add_record(table, values):
         st.error(f"Could not save the record. Check your database permissions.")
 
 # ---------- DASHBOARD ----------
-
+profile = {"location": "Al Jurf, Ajman, UAE", "delivery": "Yes"}
 if department == "Dashboard":
     st.header("Central Business Dashboard")
     st.write("Welcome to Fares Al Madeena AI Business Manager.")
