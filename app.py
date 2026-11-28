@@ -10,25 +10,19 @@ st.set_page_config(
 
 st.title("🍽️ Fares Al Madeena")
 st.caption("AI Business Manager | Al Jurf, Ajman, UAE")
+st.write("Location: Al Jurf, Ajman, UAE · Delivery: Yes")
 
-# ---------- DATABASE CONNECTION ----------
-
+# DATABASE CONNECTION
 try:
     url = st.secrets["SUPABASE_URL"]
     key = st.secrets["SUPABASE_KEY"]
-except Exception:
-    st.error("Database credentials are not configured yet.")
-    st.info("Add SUPABASE_URL and SUPABASE_KEY in Streamlit App Secrets.")
-    st.stop()
-
-try:
     supabase = create_client(url, key)
-except Exception as e:
-    st.error("Could not initialise the database connection.")
+except Exception:
+    st.error("Database connection is not configured.")
+    st.info("Check SUPABASE_URL and SUPABASE_KEY in Streamlit Secrets.")
     st.stop()
 
-# ---------- LOGIN ----------
-
+# LOGIN
 if "access_token" not in st.session_state:
     st.session_state.access_token = None
 
@@ -57,21 +51,20 @@ if not st.session_state.access_token:
 
     st.stop()
 
-# Restore authenticated session
+# RESTORE SESSION
 try:
     supabase.auth.set_session(
         st.session_state.access_token,
         st.session_state.refresh_token
     )
-    user = supabase.auth.get_user()
+    supabase.auth.get_user()
 except Exception:
     st.session_state.access_token = None
     st.session_state.refresh_token = None
-    st.error("Your session expired. Please sign in again.")
-    st.rerun()
+    st.error("Session expired. Please sign in again.")
+    st.stop()
 
-# ---------- SIDEBAR ----------
-
+# SIDEBAR
 st.sidebar.title("Business Departments")
 
 department = st.sidebar.radio(
@@ -96,19 +89,19 @@ if st.sidebar.button("Log out"):
     st.session_state.refresh_token = None
     st.rerun()
 
-# ---------- DATABASE HELPERS ----------
-
+# DATABASE HELPERS
 def get_records(table):
     try:
-        return (
+        result = (
             supabase.table(table)
             .select("*")
             .order("created_at", desc=True)
             .limit(100)
-            .execute().data or []
+            .execute()
         )
+        return result.data or []
     except Exception as e:
-        st.error(f"Could not load {table}. Check database permissions.")
+        st.error(f"Could not load {table}: {e}")
         return []
 
 def add_record(table, values):
@@ -117,10 +110,9 @@ def add_record(table, values):
         st.success("Saved successfully!")
         st.rerun()
     except Exception as e:
-        st.error(f"Could not save the record. Check your database permissions.")
+        st.error(f"Could not save record: {e}")
 
-# ---------- DASHBOARD ----------
-profile = {"location": "Al Jurf, Ajman, UAE", "delivery": "Yes"}
+# DASHBOARD
 if department == "Dashboard":
     st.header("Central Business Dashboard")
     st.write("Welcome to Fares Al Madeena AI Business Manager.")
@@ -132,41 +124,31 @@ if department == "Dashboard":
     campaigns = get_records("marketing_campaigns")
     tasks = get_records("business_tasks")
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Menu Items", len(menu))
-    c2.metric("Sales Records", len(sales))
-    c3.metric("Customers", len(customers))
+    a, b, c = st.columns(3)
+    a.metric("Menu Items", len(menu))
+    b.metric("Sales Records", len(sales))
+    c.metric("Customers", len(customers))
 
-    c4, c5, c6 = st.columns(3)
-    c4.metric("Delivery Records", len(deliveries))
-    c5.metric("Campaigns", len(campaigns))
-    c6.metric("Business Tasks", len(tasks))
+    d, e, f = st.columns(3)
+    d.metric("Delivery Records", len(deliveries))
+    e.metric("Campaigns", len(campaigns))
+    f.metric("Business Tasks", len(tasks))
 
-    st.info("Enter real business records to build meaningful reports.")
-    st.caption("No sales or customer figures are invented.")
+    st.info("Add real business records to build reports.")
 
-# ---------- DIGITAL MENU ----------
-
+# DIGITAL MENU
 elif department == "Digital Menu":
     st.header("Digital Menu Manager")
 
     with st.form("menu_form"):
         name = st.text_input("Item name")
-        category = st.selectbox(
-            "Category",
-            [
-                "Kerala Cuisine",
-                "Fresh Juice",
-                "Chai",
-                "Kannur Snacks",
-                "Mess Service",
-                "Other"
-            ]
-        )
+        category = st.selectbox("Category", [
+            "Kerala Cuisine", "Fresh Juice", "Chai",
+            "Kannur Snacks", "Mess Service", "Other"
+        ])
         price = st.number_input("Price (AED)", min_value=0.0, step=0.5)
         description = st.text_area("Description")
         available = st.checkbox("Available", value=True)
-
         save = st.form_submit_button("Add Menu Item")
 
     if save:
@@ -184,37 +166,23 @@ elif department == "Digital Menu":
     st.subheader("Saved Menu")
     items = get_records("menu_items")
 
-    if items:
-        for item in items:
-            with st.expander(item["name"]):
-                st.write("Category:", item["category"])
-                st.write("Price: AED", item["price"])
-                st.write(item.get("description", ""))
-                st.write(
-                    "Available" if item.get("available") else "Unavailable"
-                )
-    else:
-        st.info("Your menu is empty. Add your first item above.")
+    for item in items:
+        with st.expander(item.get("name", "Menu item")):
+            st.write("Category:", item.get("category", ""))
+            st.write("Price: AED", item.get("price", 0))
+            st.write(item.get("description", ""))
+            st.write("Available" if item.get("available") else "Unavailable")
 
-# ---------- SALES ----------
-
+# SALES
 elif department == "Sales":
     st.header("Sales Department")
 
     with st.form("sales_form"):
         reference = st.text_input("Order reference")
-        category = st.selectbox(
-            "Service category",
-            [
-                "Kerala Cuisine",
-                "Fresh Juice",
-                "Chai",
-                "Kannur Snacks",
-                "Mess Service",
-                "Delivery",
-                "Other"
-            ]
-        )
+        category = st.selectbox("Service category", [
+            "Kerala Cuisine", "Fresh Juice", "Chai",
+            "Kannur Snacks", "Mess Service", "Delivery", "Other"
+        ])
         amount = st.number_input("Sale amount (AED)", min_value=0.0)
         save = st.form_submit_button("Record Sale")
 
@@ -231,17 +199,15 @@ elif department == "Sales":
     st.subheader("Recent Sales")
     st.dataframe(get_records("sales"), use_container_width=True)
 
-# ---------- CUSTOMERS ----------
-
+# CUSTOMERS
 elif department == "Customers":
     st.header("Customer Management")
 
     with st.form("customer_form"):
         label = st.text_input("Customer label or ID")
-        channel = st.selectbox(
-            "Contact channel",
-            ["Walk-in", "Phone", "WhatsApp", "Instagram", "Other"]
-        )
+        channel = st.selectbox("Contact channel", [
+            "Walk-in", "Phone", "WhatsApp", "Instagram", "Other"
+        ])
         feedback = st.text_area("Feedback or enquiry")
         save = st.form_submit_button("Save Customer Record")
 
@@ -255,11 +221,9 @@ elif department == "Customers":
         else:
             st.warning("Enter a customer label.")
 
-    st.subheader("Customer Records")
     st.dataframe(get_records("customers"), use_container_width=True)
 
-# ---------- DELIVERY ----------
-
+# DELIVERY
 elif department == "Delivery":
     st.header("Delivery Department")
 
@@ -267,10 +231,10 @@ elif department == "Delivery":
         reference = st.text_input("Delivery reference")
         customer = st.text_input("Customer label")
         amount = st.number_input("Order amount (AED)", min_value=0.0)
-        status = st.selectbox(
-            "Delivery status",
-            ["New", "Preparing", "Out for Delivery", "Delivered", "Cancelled"]
-        )
+        status = st.selectbox("Delivery status", [
+            "New", "Preparing", "Out for Delivery",
+            "Delivered", "Cancelled"
+        ])
         save = st.form_submit_button("Save Delivery")
 
     if save:
@@ -281,28 +245,18 @@ elif department == "Delivery":
             "status": status
         })
 
-    st.subheader("Delivery Records")
     st.dataframe(get_records("delivery_orders"), use_container_width=True)
 
-# ---------- MARKETING ----------
-
+# MARKETING
 elif department == "Marketing":
     st.header("Marketing Department")
 
     with st.form("campaign_form"):
         name = st.text_input("Campaign name")
-        category = st.selectbox(
-            "Service to promote",
-            [
-                "Kerala Cuisine",
-                "Fresh Juice",
-                "Chai",
-                "Kannur Snacks",
-                "Mess Service",
-                "Delivery",
-                "All Services"
-            ]
-        )
+        category = st.selectbox("Service to promote", [
+            "Kerala Cuisine", "Fresh Juice", "Chai",
+            "Kannur Snacks", "Mess Service", "Delivery", "All Services"
+        ])
         content = st.text_area("Campaign content or idea")
         save = st.form_submit_button("Save Campaign Draft")
 
@@ -318,54 +272,36 @@ elif department == "Marketing":
             st.warning("Enter a campaign name.")
 
     st.subheader("Campaign Records")
-    st.dataframe(
-        get_records("marketing_campaigns"),
-        use_container_width=True
-    )
+    st.dataframe(get_records("marketing_campaigns"), use_container_width=True)
+    st.info("AI content generation and video production are future development features.")
 
-    st.info(
-        "AI content generation and Malayalam video production "
-        "will be added in later development phases."
-    )
-
-# ---------- BUSINESS TASKS ----------
-
+# BUSINESS TASKS
 elif department == "Business Tasks":
     st.header("Business Department Tasks")
 
     with st.form("task_form"):
-        department_name = st.selectbox(
-            "Department",
-            [
-                "Central Manager",
-                "Marketing",
-                "Video Studio",
-                "Menu",
-                "Sales",
-                "Customers",
-                "Delivery",
-                "Analytics"
-            ]
-        )
-        task_name = st.text_input("Task description")
-        status = st.selectbox(
-            "Status",
-            ["Planned", "In Progress", "Completed"]
-        )
+        dept = st.selectbox("Department", [
+            "Central Manager", "Marketing", "Video Studio",
+            "Menu", "Sales", "Customers", "Delivery", "Analytics"
+        ])
+        task = st.text_input("Task description")
+        status = st.selectbox("Status", [
+            "Planned", "In Progress", "Completed"
+        ])
         save = st.form_submit_button("Add Task")
 
     if save:
-        if task_name.strip():
+        if task.strip():
             add_record("business_tasks", {
-                "department": department_name,
-                "task_name": task_name.strip(),
+                "department": dept,
+                "task_name": task.strip(),
                 "status": status
             })
         else:
             st.warning("Enter a task description.")
 
-    st.subheader("Department Tasks")
     st.dataframe(get_records("business_tasks"), use_container_width=True)
 
 st.divider()
 st.caption("Fares Al Madeena AI Business Manager | Development Version")
+
